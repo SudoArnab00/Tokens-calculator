@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Token Usage Tracker</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --in: #3fb950;
+    --out: #d29922;
+    --danger: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    margin: 0;
+    padding: 20px;
+    max-width: 760px;
+    margin: 0 auto;
+    line-height: 1.4;
+  }
+  h1 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 10px 0 4px;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  textarea {
+    width: 100%;
+    background: #0d1117;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 13px;
+    resize: vertical;
+    min-height: 90px;
+  }
+  textarea:focus, input:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .row {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  input[type=text], select {
+    background: #0d1117;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 13px;
+  }
+  select { cursor: pointer; }
+  button {
+    background: var(--accent);
+    color: #0d1117;
+    border: none;
+    border-radius: 4px;
+    padding: 9px 16px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { opacity: 0.85; }
+  button.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button.danger {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid var(--danger);
+  }
+  .live-count {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .live-count b { color: var(--text); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    text-align: center;
+  }
+  .stat .num {
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .stat .lbl {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .stat.in .num { color: var(--in); }
+  .stat.out .num { color: var(--out); }
+  .stat.total .num { color: var(--accent); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th, td {
+    text-align: left;
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 10px;
+  }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .del-btn {
+    background: none;
+    border: none;
+    color: var(--danger);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 4px;
+  }
+  .empty {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    padding: 20px 0;
+  }
+  .footer-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 6px;
+  }
+  .tag {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .tag.in { background: rgba(63,185,80,0.15); color: var(--in); }
+  .tag.out { background: rgba(210,153,34,0.15); color: var(--out); }
+  .note {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+  .health {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 14px;
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .health .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--in);
+    flex-shrink: 0;
+  }
+  .health.warn .dot { background: var(--danger); }
+  .health b { color: var(--text); }
+</style>
+</head>
+<body>
+
+<h1>Token Usage Tracker</h1>
+<div class="subtitle">Paste prompts/outputs to estimate tokens. Saved locally per day. Export CSV at day end.</div>
+
+<div class="health" id="healthBar">
+  <span class="dot"></span>
+  <span id="healthText">Checking storage…</span>
+</div>
+
+<div class="panel">
+  <label for="dateSel">Date</label>
+  <input type="text" id="dateSel" readonly>
+
+  <div class="row" style="margin-top:14px;">
+    <select id="typeSel">
+      <option value="input">Input (prompt)</option>
+      <option value="output">Output (response)</option>
+    </select>
+    <input type="text" id="labelInput" placeholder="Label / platform (e.g. Claude, ChatGPT)" style="flex:1; min-width:160px;">
+  </div>
+
+  <div style="margin-top:10px;">
+    <label for="textInput">Paste text</label>
+    <textarea id="textInput" placeholder="Paste prompt or output text here..."></textarea>
+    <div class="live-count">Estimated tokens: <b id="liveCount">0</b> &nbsp;(chars: <span id="liveChars">0</span>)</div>
+  </div>
+
+  <div class="row">
+    <button onclick="addEntry()">Add entry</button>
+    <button class="secondary" onclick="clearInput()">Clear</button>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat in">
+    <div class="num" id="statIn">0</div>
+    <div class="lbl">Input tokens</div>
+  </div>
+  <div class="stat out">
+    <div class="num" id="statOut">0</div>
+    <div class="lbl">Output tokens</div>
+  </div>
+  <div class="stat total">
+    <div class="num" id="statTotal">0</div>
+    <div class="lbl">Total today</div>
+  </div>
+</div>
+
+<div class="panel">
+  <table>
+    <thead>
+      <tr>
+        <th>Time</th>
+        <th>Type</th>
+        <th>Label</th>
+        <th class="num">Tokens</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="entriesBody"></tbody>
+  </table>
+  <div id="emptyMsg" class="empty" style="display:none;">No entries yet today. Paste text above and click Add entry.</div>
+  <div class="footer-actions">
+    <button class="danger" onclick="clearToday()">Clear today</button>
+  </div>
+</div>
+
+<div class="panel">
+  <label>Export</label>
+  <div class="row">
+    <button onclick="exportCSV()">Export all days as CSV</button>
+    <button class="secondary" onclick="exportTodayCSV()">Export today only</button>
+  </div>
+  <div class="note">Estimate uses ~1 token per 4 characters (rough approximation for English text; actual tokenizer counts will vary slightly by model).</div>
+</div>
+
+<script>
+const STORAGE_KEY = 'tokenTrackerData';
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function estimateTokens(text) {
+  if (!text) return 0;
+  // ~4 chars per token heuristic, with a small adjustment for whitespace-heavy text
+  const chars = text.length;
+  return Math.max(1, Math.round(chars / 4));
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    console.error('Failed to load data', e);
+    return {};
+  }
+}
+
+function saveData(data) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (e) {
+    alert('Failed to save data: ' + e.message);
+  }
+}
+
+function checkStorageHealth() {
+  const bar = document.getElementById('healthBar');
+  const text = document.getElementById('healthText');
+
+  // Test if localStorage actually persists (some MDM/private-mode setups silently no-op)
+  let writable = true;
+  try {
+    const testKey = '__storage_test__';
+    localStorage.setItem(testKey, '1');
+    if (localStorage.getItem(testKey) !== '1') writable = false;
+    localStorage.removeItem(testKey);
+  } catch (e) {
+    writable = false;
+  }
+
+  if (!writable) {
+    bar.classList.add('warn');
+    text.innerHTML = '<b>Storage unavailable</b> — this browser is blocking localStorage. Entries won\'t be saved. Export won\'t have anything to pull from.';
+    return;
+  }
+
+  const data = loadData();
+  const dates = Object.keys(data).sort();
+  const totalEntries = dates.reduce((sum, d) => sum + (data[d] || []).length, 0);
+
+  if (!dates.length) {
+    text.innerHTML = '<b>Storage OK</b> — no saved entries yet. First entry you add will persist here.';
+  } else {
+    const oldest = dates[0];
+    const newest = dates[dates.length - 1];
+    text.innerHTML = `<b>Storage OK</b> — ${totalEntries} entries saved across ${dates.length} day(s), from ${oldest} to ${newest}.`;
+  }
+}
+
+function init() {
+  document.getElementById('dateSel').value = todayStr();
+  const textInput = document.getElementById('textInput');
+  textInput.addEventListener('input', updateLiveCount);
+  checkStorageHealth();
+  renderToday();
+}
+
+function updateLiveCount() {
+  const text = document.getElementById('textInput').value;
+  document.getElementById('liveChars').textContent = text.length;
+  document.getElementById('liveCount').textContent = estimateTokens(text);
+}
+
+function addEntry() {
+  const text = document.getElementById('textInput').value;
+  if (!text.trim()) return;
+  const type = document.getElementById('typeSel').value;
+  const label = document.getElementById('labelInput').value.trim() || '—';
+  const tokens = estimateTokens(text);
+  const date = todayStr();
+
+  const data = loadData();
+  if (!data[date]) data[date] = [];
+  data[date].push({
+    time: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}),
+    type,
+    label,
+    tokens,
+    chars: text.length
+  });
+  saveData(data);
+  clearInput();
+  renderToday();
+  checkStorageHealth();
+}
+
+function clearInput() {
+  document.getElementById('textInput').value = '';
+  updateLiveCount();
+}
+
+function renderToday() {
+  const date = todayStr();
+  const data = loadData();
+  const entries = data[date] || [];
+  const tbody = document.getElementById('entriesBody');
+  tbody.innerHTML = '';
+
+  let totalIn = 0, totalOut = 0;
+
+  entries.forEach((e, idx) => {
+    if (e.type === 'input') totalIn += e.tokens;
+    else totalOut += e.tokens;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${e.time}</td>
+      <td><span class="tag ${e.type === 'input' ? 'in' : 'out'}">${e.type === 'input' ? 'IN' : 'OUT'}</span></td>
+      <td>${escapeHtml(e.label)}</td>
+      <td class="num">${e.tokens.toLocaleString()}</td>
+      <td><button class="del-btn" onclick="deleteEntry(${idx})" title="Delete">✕</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('emptyMsg').style.display = entries.length ? 'none' : 'block';
+  document.getElementById('statIn').textContent = totalIn.toLocaleString();
+  document.getElementById('statOut').textContent = totalOut.toLocaleString();
+  document.getElementById('statTotal').textContent = (totalIn + totalOut).toLocaleString();
+}
+
+function deleteEntry(idx) {
+  const date = todayStr();
+  const data = loadData();
+  if (!data[date]) return;
+  data[date].splice(idx, 1);
+  saveData(data);
+  renderToday();
+}
+
+function clearToday() {
+  if (!confirm('Clear all entries for today? This cannot be undone.')) return;
+  const date = todayStr();
+  const data = loadData();
+  delete data[date];
+  saveData(data);
+  renderToday();
+  checkStorageHealth();
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function buildCSVRows(data, dates) {
+  const rows = [['Date','Time','Type','Label','Tokens','Chars']];
+  dates.forEach(date => {
+    (data[date] || []).forEach(e => {
+      rows.push([date, e.time, e.type, e.label, e.tokens, e.chars]);
+    });
+  });
+
+  // Daily summary block
+  rows.push([]);
+  rows.push(['Date','Input Tokens','Output Tokens','Total Tokens']);
+  dates.forEach(date => {
+    const entries = data[date] || [];
+    const totalIn = entries.filter(e => e.type === 'input').reduce((s,e) => s + e.tokens, 0);
+    const totalOut = entries.filter(e => e.type === 'output').reduce((s,e) => s + e.tokens, 0);
+    rows.push([date, totalIn, totalOut, totalIn + totalOut]);
+  });
+
+  return rows;
+}
+
+function rowsToCSV(rows) {
+  return rows.map(row =>
+    row.map(cell => {
+      const s = String(cell ?? '');
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }).join(',')
+  ).join('\n');
+}
+
+function downloadCSV(content, filename) {
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function exportCSV() {
+  const data = loadData();
+  const dates = Object.keys(data).sort();
+  if (!dates.length) { alert('No data to export yet.'); return; }
+  const csv = rowsToCSV(buildCSVRows(data, dates));
+  downloadCSV(csv, `token-usage-all-${todayStr()}.csv`);
+}
+
+function exportTodayCSV() {
+  const date = todayStr();
+  const data = loadData();
+  if (!data[date] || !data[date].length) { alert('No entries for today yet.'); return; }
+  const csv = rowsToCSV(buildCSVRows(data, [date]));
+  downloadCSV(csv, `token-usage-${date}.csv`);
+}
+
+init();
+</script>
+
+</body>
+</html>
